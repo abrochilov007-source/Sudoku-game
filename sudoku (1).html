@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sudoku — Zamonaviy o'yin</title>
+<style>
+  :root {
+    --page-bg: linear-gradient(160deg, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+    --surface: #ffffff;
+    --board-border: #c7d2fe;
+    --cell: #ffffff;
+    --cell-border: #e2e8f0;
+    --cell-given: #eef2ff;
+    --given-text: #334155;
+    --accent: #4f46e5;
+    --accent-2: #6366f1;
+    --peer: #f1f5f9;
+    --same: #c7d2fe;
+    --active: #e0e7ff;
+    --error: #dc2626;
+    --error-bg: #fee2e2;
+    --success: #16a34a;
+    --muted: #64748b;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+  }
+
+  body {
+    font-family: "Segoe UI", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background: var(--page-bg);
+    color: #1e293b;
+    -webkit-font-smoothing: antialiased;
+    padding: 24px 16px 48px;
+  }
+
+  .app {
+    max-width: 880px;
+    margin: 0 auto;
+  }
+
+  header { text-align: center; margin-bottom: 18px; }
+
+  header h1 {
+    margin: 0;
+    font-size: clamp(28px, 6vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(120deg, #4f46e5, #0ea5e9);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  header .subtitle {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: clamp(13px, 3vw, 16px);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .diff-group {
+    display: inline-flex;
+    background: #fff;
+    padding: 5px;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.10);
+  }
+
+  .diff-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .diff-btn:hover { color: var(--accent); }
+
+  .diff-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
+  }
+
+  .primary-btn {
+    border: none;
+    background: linear-gradient(120deg, #4f46e5, #6366f1);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.30);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .primary-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(79, 70, 229, 0.40); }
+  .primary-btn:active { transform: translateY(0); }
+
+  .status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 520px;
+    margin: 0 auto 14px;
+    padding: 0 4px;
+    gap: 10px;
+  }
+
+  #timer {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--accent);
+    background: #fff;
+    padding: 6px 14px;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(79, 70, 229, 0.12);
+    font-size: 15px;
+  }
+
+  #hint {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+    flex: 1;
+  }
+
+  .game-layout {
+    display: flex;
+    gap: 26px;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .board-wrap { width: 100%; max-width: 520px; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: var(--board-border);
+    border: 3px solid var(--accent);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(79, 70, 229, 0.18);
+  }
+
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cell);
+    border: 1px solid var(--cell-border);
+    font-size: clamp(15px, 4.4vw, 26px);
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  .cell.given {
+    background: var(--cell-given);
+    color: var(--given-text);
+    font-weight: 800;
+    cursor: default;
+  }
+
+  .cell.box-right { border-right: 2.5px solid var(--accent); }
+  .cell.box-bottom { border-bottom: 2.5px solid var(--accent); }
+
+  .cell.peer { background: var(--peer); }
+  .cell.same { background: var(--same); }
+  .cell.active { background: var(--active); box-shadow: inset 0 0 0 2.5px var(--accent); }
+  .cell.error { color: var(--error); background: var(--error-bg); }
+  .cell.error.active { box-shadow: inset 0 0 0 2.5px var(--error); }
+
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 230px;
+  }
+
+  .pad-title {
+    font-weight: 700;
+    color: #475569;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .pad-btn {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border: none;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--accent);
+    font-size: clamp(20px, 5vw, 28px);
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(79, 70, 229, 0.12);
+    transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .pad-btn:hover { transform: translateY(-2px); }
+  .pad-btn:active { transform: translateY(0); }
+
+  .pad-btn.selected {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.40);
+  }
+
+  .pad-btn.done { opacity: 0.38; }
+
+  .pad-btn .count {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+
+  .pad-btn.selected .count { color: #e0e7ff; }
+
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+
+  .action-btn {
+    border: none;
+    border-radius: 14px;
+    padding: 12px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    background: #fff;
+    color: #475569;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    transition: transform 0.12s ease, color 0.12s ease;
+  }
+
+  .action-btn:hover { transform: translateY(-2px); color: var(--accent); }
+  .action-btn.danger:hover { color: var(--error); }
+
+  footer {
+    text-align: center;
+    margin-top: 28px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Win overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 41, 59, 0.45);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .win-card {
+    background: #fff;
+    border-radius: 22px;
+    padding: 38px 34px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    max-width: 360px;
+    width: 100%;
+    animation: pop 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  }
+
+  @keyframes pop {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .win-card .emoji { font-size: 52px; line-height: 1; }
+  .win-card h2 { margin: 14px 0 6px; color: var(--success); font-size: 24px; }
+  .win-card p { margin: 0 0 6px; color: #475569; }
+  .win-card .win-time {
+    display: inline-block;
+    margin: 12px 0 20px;
+    background: #ecfdf5;
+    color: #047857;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 12px;
+  }
+
+  /* Intro splash (kirish animatsiyasi) */
+  .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 50%, #ecfeff 100%);
+    padding: 20px;
+    transition: opacity 0.5s ease;
+  }
+  .intro.hidden { opacity: 0; pointer-events: none; }
+
+  .intro-card {
+    text-align: center;
+    max-width: 420px;
+    animation: introIn 0.7s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  }
+  @keyframes introIn {
+    from { transform: translateY(24px) scale(0.92); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .intro-logo {
+    width: 132px;
+    height: 132px;
+    margin: 0 auto 18px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 7px;
+    animation: logoFloat 3.2s ease-in-out infinite;
+  }
+  @keyframes logoFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-8px) rotate(1.5deg); }
+  }
+  .intro-logo span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    border-radius: 12px;
+    font-weight: 800;
+    color: var(--accent);
+    font-size: 24px;
+    box-shadow: 0 5px 12px rgba(79, 70, 229, 0.18);
+    animation: tilePop 1.8s ease-in-out infinite;
+  }
+  .intro-logo span:nth-child(1) { animation-delay: 0s; }
+  .intro-logo span:nth-child(2) { animation-delay: 0.1s; }
+  .intro-logo span:nth-child(3) { animation-delay: 0.2s; }
+  .intro-logo span:nth-child(4) { animation-delay: 0.3s; }
+  .intro-logo span:nth-child(5) { animation-delay: 0.4s; }
+  .intro-logo span:nth-child(6) { animation-delay: 0.5s; }
+  .intro-logo span:nth-child(7) { animation-delay: 0.6s; }
+  .intro-logo span:nth-child(8) { animation-delay: 0.7s; }
+  .intro-logo span:nth-child(9) { animation-delay: 0.8s; }
+  @keyframes tilePop {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  .intro-card h1 {
+    margin: 0;
+    font-size: clamp(38px, 9vw, 54px);
+    font-weight: 800;
+    background: linear-gradient(120deg, #4f46e5, #0ea5e9);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: titleIn 0.8s ease 0.15s both;
+  }
+  @keyframes titleIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .intro-card p {
+    color: #475569;
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 14px 0 26px;
+    animation: fadeUp 0.8s ease 0.35s both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .intro-btn {
+    border: none;
+    background: linear-gradient(120deg, #4f46e5, #6366f1);
+    color: #fff;
+    padding: 14px 36px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 17px;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
+    transition: transform 0.12s ease;
+    animation: fadeUp 0.8s ease 0.5s both;
+  }
+  .intro-btn:hover { transform: translateY(-2px); }
+
+  /* Maydon kirish animatsiyasi */
+  .board.enter { animation: boardIn 0.6s ease both; }
+  @keyframes boardIn {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Maslahat (hint) bilan qo'yilgan raqam */
+  .cell.hint { background: #dcfce7; color: #15803d; }
+
+  /* FAQ — ko'p beriladigan savollar */
+  .info {
+    max-width: 880px;
+    margin: 38px auto 0;
+    padding: 0 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    align-items: flex-start;
+  }
+  .info .faq { flex: 1 1 420px; margin: 0; max-width: none; padding: 0; }
+  .info .side { flex: 1 1 260px; }
+  .faq h3 {
+    text-align: center;
+    color: #334155;
+    font-size: 20px;
+    margin: 0 0 16px;
+  }
+  .faq details {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 2px 16px;
+    margin-bottom: 10px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  }
+  .faq summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #334155;
+    padding: 13px 0;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after {
+    content: "+";
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 700;
+    transition: transform 0.2s ease;
+  }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    line-height: 1.6;
+    font-size: 14.5px;
+  }
+
+  /* Aloqa qatori */
+  .contact {
+    margin-top: 22px;
+    text-align: center;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+  .contact span {
+    display: block;
+    color: #475569;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .contact a {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+    letter-spacing: 0.5px;
+    transition: color 0.15s ease;
+  }
+  .contact a:hover { color: var(--accent-2); }
+  .contact p {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  /* Responsive */
+  @media (max-width: 760px) {
+    .game-layout { flex-direction: column; align-items: center; }
+    .side-panel {
+      width: 100%;
+      max-width: 520px;
+      flex-direction: row;
+      align-items: stretch;
+    }
+    .pad { flex: 1; }
+    .actions {
+      justify-content: center;
+      min-width: 110px;
+    }
+    #hint { display: block; font-size: 12px; text-align: center; }
+    .status { max-width: 520px; }
+  }
+
+  @media (max-width: 420px) {
+    .diff-btn { padding: 9px 13px; font-size: 14px; }
+    .primary-btn { padding: 11px 16px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+  <div id="intro" class="intro">
+    <div class="intro-card">
+      <div class="intro-logo">
+        <span>5</span><span>3</span><span>4</span>
+        <span>6</span><span>9</span><span>8</span>
+        <span>7</span><span>1</span><span>2</span>
+      </div>
+      <h1>Sudoku</h1>
+      <p>9×9 jadval. Har bir qator, ustun va 3×3 blokda 1 dan 9 gacha bo‘lgan raqamlar takrorlanmasligi kerak. Tayyormisiz?</p>
+      <button id="startBtn" class="intro-btn">Boshlash</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header>
+      <h1>Sudoku</h1>
+      <p class="subtitle">Zamonaviy, yengil va qulay o'yin</p>
+    </header>
+
+    <div class="controls">
+      <div class="diff-group" role="group" aria-label="Qiyinlik darajasi">
+        <button data-diff="easy" class="diff-btn active">Oson</button>
+        <button data-diff="hard" class="diff-btn">Qiyin</button>
+        <button data-diff="expert" class="diff-btn">Murakkab</button>
+      </div>
+      <button id="newGame" class="primary-btn">Yangi o'yin</button>
+    </div>
+
+    <div class="status">
+      <span id="timer">00:00</span>
+      <span id="hint">Avval o'ngdagi raqamlardan birini tanlang, keyin katakchani bosing</span>
+    </div>
+
+    <div class="game-layout">
+      <div class="board-wrap">
+        <div id="board" class="board" aria-label="Sudoku maydoni"></div>
+      </div>
+
+      <aside class="side-panel">
+        <div class="pad-title">Raqamlar</div>
+        <div id="pad" class="pad"></div>
+        <div class="actions">
+          <button id="hintBtn" class="action-btn">Maslahat</button>
+          <button id="erase" class="action-btn danger">O'chirish</button>
+          <button id="clear" class="action-btn">Boshidan</button>
+        </div>
+      </aside>
+    </div>
+
+    <section class="info">
+      <div class="faq">
+        <h3>Ko'p beriladigan savollar</h3>
+        <details>
+          <summary>Sudoku nima?</summary>
+          <p>Sudoku — 9×9 katakchali jadval asosidagi mantiqiy o'yin. Maqsad: har bir qator, ustun va 3×3 kvadrat blokka 1 dan 9 gacha bo'lgan raqamlarni takrorlamasdan joylashtirish.</p>
+        </details>
+        <details>
+          <summary>Qanday o'ynash kerak?</summary>
+          <p>Avval o'ng (yoki kichik ekranda pastdagi) raqamlar panelidan biror sonni tanlang, so'ng kerakli katakchani bosing — tanlangan raqam joylashadi. Boshlang'ich qora raqamlarni o'zgartirib bo'lmaydi. Klaviatura bilan ham o'ynash mumkin: raqam tugmalari tanlaydi va qo'yadi, strelkalar bilan harakatlanib, Backspace bilan o'chirasiz.</p>
+        </details>
+        <details>
+          <summary>Qiyinlik darajalari nimadan farq qiladi?</summary>
+          <p>“Oson”da ko'proq boshlang'ich raqamlar beriladi, “Qiyin” va “Murakkab”da esa ular kamayib boradi, shuning uchun ko'proq o'ylash talab qilinadi. Har safar yangi va noyob yechimli maydon generatsiya qilinadi.</p>
+        </details>
+        <details>
+          <summary>Xatoliklar qanday ko'rsatiladi?</summary>
+          <p>Agar bir qator, ustun yoki 3×3 blok ichida bir xil raqam takrorlansa, tegishli katakchalar qizil rang bilan belgilanadi. To'g'ri to'ldirilsa, g'alaba oynasi chiqadi.</p>
+        </details>
+        <details>
+          <summary>“Maslahat” tugmasi nima uchun kerak?</summary>
+          <p>Bo'sh katakchaga to'g'ri raqamni avtomatik qo'yib beradi (yashil rangda ko'rsatiladi). Agar adashgan bo'lsangiz yoki qiyinlasha qolgan bo'lsa, yordam sifatida foydalanishingiz mumkin.</p>
+        </details>
+        <details>
+          <summary>Kamchilik yoki taklifim bo'lsa nima qilishim kerak?</summary>
+          <p>O'ng tomondagi “Aloqa” qutisida ko'rsatilgan telefon raqamiga qo'ng'iroq qilib yoki xabar yozib, topgan xatolaringiz va takliflaringizni bildirishingiz mumkin. Har bir fikr o'yinni yaxshilashga yordam beradi.</p>
+        </details>
+      </div>
+
+      <aside class="side">
+        <div class="contact">
+          <span>Aloqa</span>
+          <a href="tel:+998901234567">+998 90 123 45 67</a>
+          <p>O'yinda kamchilik yoki taklifingiz bormi? Bizga qo'ng'iroq qilib yoki xabar yozib murojaat qiling.</p>
+        </div>
+      </aside>
+    </section>
+
+    <footer>
+      Boshlang'ich (qora) raqamlarni o'zgartira olmaysiz. O'zingiz kiritgan raqamlar indigo rangda.<br />
+      Qator, ustun yoki blok ichida takrorlangan raqam qizil rangda belgilanadi.
+    </footer>
+  </div>
+
+  <div id="winOverlay" class="overlay hidden">
+    <div class="win-card">
+      <div class="emoji">🎉</div>
+      <h2>Tabriklaymiz!</h2>
+      <p>Siz Sudoku-ni muvaffaqiyatli yechdingiz.</p>
+      <div class="win-time">Sarflangan vaqt: <span id="winTime">00:00</span></div>
+      <button id="playAgain" class="primary-btn">Yana o'yin</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Sudoku engine ---------- */
+  function makeEmptyGrid() {
+    return Array.from({ length: 9 }, () => Array(9).fill(0));
+  }
+  function cloneGrid(g) { return g.map(function (r) { return r.slice(); }); }
+
+  function isValid(g, r, c, v) {
+    for (var i = 0; i < 9; i++) {
+      if (g[r][i] === v) return false;
+      if (g[i][c] === v) return false;
+    }
+    var br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        if (g[br + i][bc + j] === v) return false;
+      }
+    }
+    return true;
+  }
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function fillGrid(g) {
+    for (var r = 0; r < 9; r++) {
+      for (var c = 0; c < 9; c++) {
+        if (g[r][c] === 0) {
+          var nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+          for (var k = 0; k < nums.length; k++) {
+            var v = nums[k];
+            if (isValid(g, r, c, v)) {
+              g[r][c] = v;
+              if (fillGrid(g)) return true;
+              g[r][c] = 0;
+            }
+          }
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function findBestEmpty(g) {
+    var best = null, bestCnt = 10;
+    for (var r = 0; r < 9; r++) {
+      for (var c = 0; c < 9; c++) {
+        if (g[r][c] === 0) {
+          var cnt = 0;
+          for (var v = 1; v <= 9; v++) if (isValid(g, r, c, v)) cnt++;
+          if (cnt < bestCnt) { bestCnt = cnt; best = [r, c]; if (cnt === 0) return best; }
+        }
+      }
+    }
+    return best;
+  }
+
+  function countSolutions(g, limit) {
+    var count = 0;
+    function rec() {
+      var e = findBestEmpty(g);
+      if (!e) { count++; return; }
+      var r = e[0], c = e[1];
+      for (var v = 1; v <= 9; v++) {
+        if (isValid(g, r, c, v)) {
+          g[r][c] = v;
+          rec();
+          g[r][c] = 0;
+          if (count >= limit) return;
+        }
+      }
+    }
+    rec();
+    return count;
+  }
+
+  function generateSolved() {
+    var g = makeEmptyGrid();
+    fillGrid(g);
+    return g;
+  }
+
+  function generatePuzzle(difficulty) {
+    var solution = generateSolved();
+    var puzzle = cloneGrid(solution);
+    var target = { easy: 45, hard: 33, expert: 27 }[difficulty] || 45;
+
+    var positions = [];
+    for (var r = 0; r < 9; r++) for (var c = 0; c < 9; c++) positions.push([r, c]);
+    shuffle(positions);
+
+    var givens = 81;
+    for (var p = 0; p < positions.length; p++) {
+      if (givens <= target) break;
+      var rr = positions[p][0], cc = positions[p][1];
+      var backup = puzzle[rr][cc];
+      puzzle[rr][cc] = 0;
+      var copy = cloneGrid(puzzle);
+      if (countSolutions(copy, 2) !== 1) {
+        puzzle[rr][cc] = backup; // yechim noyob emas — qaytarish
+      } else {
+        givens--;
+      }
+    }
+    return { puzzle: puzzle, solution: solution };
+  }
+
+  /* ---------- Game state ---------- */
+  var solution = [], current = [], given = [], hint = [];
+  var selectedNumber = null;
+  var active = null;
+  var difficulty = "easy";
+  var won = false;
+  var timer = 0, timerId = null, started = false;
+
+  /* ---------- DOM ---------- */
+  var boardEl = document.getElementById("board");
+  var padEl = document.getElementById("pad");
+  var timerEl = document.getElementById("timer");
+  var hintEl = document.getElementById("hint");
+  var overlay = document.getElementById("winOverlay");
+  var winTimeEl = document.getElementById("winTime");
+
+  var cells = [];
+  var padButtons = {};
+
+  function buildBoard() {
+    boardEl.innerHTML = "";
+    cells = [];
+    for (var r = 0; r < 9; r++) {
+      cells[r] = [];
+      for (var c = 0; c < 9; c++) {
+        var d = document.createElement("div");
+        d.className = "cell";
+        (function (rr, cc) {
+          d.addEventListener("click", function () { onCellClick(rr, cc); });
+        })(r, c);
+        boardEl.appendChild(d);
+        cells[r][c] = d;
+      }
+    }
+  }
+
+  function buildPad() {
+    padEl.innerHTML = "";
+    padButtons = {};
+    for (var n = 1; n <= 9; n++) {
+      var b = document.createElement("button");
+      b.className = "pad-btn";
+      b.setAttribute("aria-label", n + " raqami");
+      b.innerHTML = '<span class="num">' + n + '</span><span class="count"></span>';
+      (function (nn) {
+        b.addEventListener("click", function () { onPadClick(nn); });
+      })(n);
+      padEl.appendChild(b);
+      padButtons[n] = b;
+    }
+  }
+
+  /* ---------- Logic ---------- */
+  function getConflicts() {
+    var conflict = {};
+    var r, c, v, i, seen, key;
+
+    for (r = 0; r < 9; r++) {
+      seen = {};
+      for (c = 0; c < 9; c++) { v = current[r][c]; if (v) { (seen[v] = seen[v] || []).push(r + "," + c); } }
+      for (v in seen) { if (seen[v].length > 1) seen[v].forEach(function (k) { conflict[k] = true; }); }
+    }
+    for (c = 0; c < 9; c++) {
+      seen = {};
+      for (r = 0; r < 9; r++) { v = current[r][c]; if (v) { (seen[v] = seen[v] || []).push(r + "," + c); } }
+      for (v in seen) { if (seen[v].length > 1) seen[v].forEach(function (k) { conflict[k] = true; }); }
+    }
+    for (var br = 0; br < 3; br++) {
+      for (var bc = 0; bc < 3; bc++) {
+        seen = {};
+        for (i = 0; i < 3; i++) {
+          for (var j = 0; j < 3; j++) {
+            r = br * 3 + i; c = bc * 3 + j; v = current[r][c];
+            if (v) { (seen[v] = seen[v] || []).push(r + "," + c); }
+          }
+        }
+        for (v in seen) { if (seen[v].length > 1) seen[v].forEach(function (k) { conflict[k] = true; }); }
+      }
+    }
+    return conflict;
+  }
+
+  function render() {
+    var conflicts = getConflicts();
+    var counts = Array(10).fill(0);
+    var r, c, v, key;
+
+    for (r = 0; r < 9; r++) {
+      for (c = 0; c < 9; c++) {
+        v = current[r][c];
+        if (v) counts[v]++;
+      }
+    }
+
+    var ab = active ? Math.floor(active.r / 3) : -1;
+    var abc = active ? Math.floor(active.c / 3) : -1;
+
+    for (r = 0; r < 9; r++) {
+      for (c = 0; c < 9; c++) {
+        var cell = cells[r][c];
+        v = current[r][c];
+        cell.textContent = v ? v : "";
+        cell.className = "cell";
+        if (c === 2 || c === 5) cell.classList.add("box-right");
+        if (r === 2 || r === 5) cell.classList.add("box-bottom");
+        if (given[r][c]) cell.classList.add("given");
+        if (hint[r][c]) cell.classList.add("hint");
+
+        key = r + "," + c;
+        var isPeer = active && (active.r === r || active.c === c ||
+          (Math.floor(r / 3) === ab && Math.floor(c / 3) === abc));
+        if (isPeer) cell.classList.add("peer");
+        if (selectedNumber && v === selectedNumber) cell.classList.add("same");
+        if (active && active.r === r && active.c === c) cell.classList.add("active");
+        if (conflicts[key]) cell.classList.add("error");
+      }
+    }
+
+    for (var n = 1; n <= 9; n++) {
+      var btn = padButtons[n];
+      var badge = btn.querySelector(".count");
+      badge.textContent = 9 - counts[n];
+      btn.classList.toggle("done", counts[n] >= 9);
+      btn.classList.toggle("selected", selectedNumber === n);
+    }
+
+    if (!won) { updateStatus(conflicts); checkWin(conflicts); }
+  }
+
+  function updateStatus(conflicts) {
+    if (won) return;
+    var full = true;
+    for (var r = 0; r < 9 && full; r++)
+      for (var c = 0; c < 9; c++) if (current[r][c] === 0) { full = false; break; }
+    if (full) {
+      var cnt = Object.keys(conflicts).length;
+      if (cnt > 0) {
+        hintEl.textContent = "Barcha katakchalar to'ldirildi, lekin " + cnt + " ta xato mavjud — qizil katakchalarni tuzating.";
+        hintEl.style.color = "var(--error)";
+        return;
+      }
+    }
+    hintEl.textContent = "Avval raqamni tanlang, keyin katakchani bosing";
+    hintEl.style.color = "";
+  }
+
+  function checkWin(conflicts) {
+    var full = true;
+    for (var r = 0; r < 9 && full; r++)
+      for (var c = 0; c < 9; c++) if (current[r][c] === 0) { full = false; break; }
+    if (full && Object.keys(conflicts).length === 0) showWin();
+  }
+
+  function onCellClick(r, c) {
+    if (won) return;
+    active = { r: r, c: c };
+    if (given[r][c]) { render(); return; }
+    if (selectedNumber !== null) {
+      if (current[r][c] === selectedNumber) {
+        current[r][c] = 0; // o'sha raqam turgan bo'lsa — o'chirish
+        hint[r][c] = false;
+      } else {
+        current[r][c] = selectedNumber; // aks holda qo'yish / almashtirish
+        hint[r][c] = false;
+        popCell(r, c);
+        startTimer();
+      }
+      selectedNumber = null; // tugmada tanlangan holatda qolib ketmasin
+    }
+    render();
+  }
+
+  function onPadClick(n) {
+    selectedNumber = (selectedNumber === n) ? null : n; // tanlash / bekor qilish
+    render();
+  }
+
+  function selectNumber(n) {
+    // klaviatura uchun: tanlaydi va faol katakchaga qo'yadi
+    selectedNumber = n;
+    if (active && !given[active.r][active.c]) {
+      current[active.r][active.c] = n;
+      hint[active.r][active.c] = false;
+      popCell(active.r, active.c);
+      startTimer();
+    }
+    render();
+  }
+
+  function eraseActive() {
+    if (!active || given[active.r][active.c] || won) return;
+    current[active.r][active.c] = 0;
+    hint[active.r][active.c] = false;
+    render();
+  }
+
+  function clearAll() {
+    if (won) return;
+    for (var r = 0; r < 9; r++)
+      for (var c = 0; c < 9; c++)
+        if (!given[r][c]) { current[r][c] = 0; hint[r][c] = false; }
+    render();
+  }
+
+  function popCell(r, c) {
+    if (cells[r] && cells[r][c]) {
+      cells[r][c].animate(
+        [{ transform: "scale(0.4)", opacity: 0.2 }, { transform: "scale(1)", opacity: 1 }],
+        { duration: 240, easing: "ease-out" }
+      );
+    }
+  }
+
+  function playEntrance() {
+    var b = document.getElementById("board");
+    b.classList.remove("enter");
+    void b.offsetWidth; // qayta ishga tushirish uchun reflow
+    b.classList.add("enter");
+  }
+
+  function giveHint() {
+    if (won) return;
+    var target = null;
+    if (active && !given[active.r][active.c] && current[active.r][active.c] === 0) {
+      target = active;
+    } else {
+      var empties = [];
+      for (var r = 0; r < 9; r++)
+        for (var c = 0; c < 9; c++)
+          if (!given[r][c] && current[r][c] === 0) empties.push([r, c]);
+      if (empties.length === 0) return;
+      target = empties[Math.floor(Math.random() * empties.length)];
+    }
+    if (!target) return;
+    var r = target[0], c = target[1];
+    current[r][c] = solution[r][c];
+    hint[r][c] = true;
+    active = { r: r, c: c };
+    popCell(r, c);
+    startTimer();
+    render();
+  }
+
+  /* ---------- Timer ---------- */
+  function startTimer() {
+    if (started) return;
+    started = true;
+    timerId = setInterval(function () {
+      timer++;
+      timerEl.textContent = formatTime(timer);
+    }, 1000);
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function resetTimer() { stopTimer(); timer = 0; started = false; timerEl.textContent = "00:00"; }
+  function formatTime(s) {
+    var m = Math.floor(s / 60), sec = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+
+  /* ---------- Win ---------- */
+  function showWin() {
+    won = true;
+    stopTimer();
+    winTimeEl.textContent = formatTime(timer);
+    overlay.classList.remove("hidden");
+  }
+
+  /* ---------- New game ---------- */
+  function newGame(diff) {
+    difficulty = diff;
+    var data = generatePuzzle(difficulty);
+    solution = data.solution;
+    current = cloneGrid(data.puzzle);
+    given = [];
+    hint = [];
+    for (var r = 0; r < 9; r++) {
+      given[r] = [];
+      hint[r] = [];
+      for (var c = 0; c < 9; c++) {
+        given[r][c] = data.puzzle[r][c] !== 0;
+        hint[r][c] = false;
+      }
+    }
+    selectedNumber = null;
+    active = null;
+    won = false;
+    resetTimer();
+    overlay.classList.add("hidden");
+    render();
+    playEntrance();
+  }
+
+  /* ---------- Events ---------- */
+  document.querySelectorAll(".diff-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".diff-btn").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      newGame(btn.getAttribute("data-diff"));
+    });
+  });
+
+  document.getElementById("newGame").addEventListener("click", function () { newGame(difficulty); });
+  document.getElementById("erase").addEventListener("click", eraseActive);
+  document.getElementById("clear").addEventListener("click", clearAll);
+  document.getElementById("hintBtn").addEventListener("click", giveHint);
+  document.getElementById("playAgain").addEventListener("click", function () { newGame(difficulty); });
+
+  var introEl = document.getElementById("intro");
+  document.getElementById("startBtn").addEventListener("click", function () {
+    introEl.classList.add("hidden");
+    playEntrance();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key >= "1" && e.key <= "9") { selectNumber(parseInt(e.key, 10)); e.preventDefault(); }
+    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { eraseActive(); e.preventDefault(); }
+    else if (active) {
+      if (e.key === "ArrowUp") { active.r = (active.r + 8) % 9; render(); e.preventDefault(); }
+      else if (e.key === "ArrowDown") { active.r = (active.r + 1) % 9; render(); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { active.c = (active.c + 8) % 9; render(); e.preventDefault(); }
+      else if (e.key === "ArrowRight") { active.c = (active.c + 1) % 9; render(); e.preventDefault(); }
+    }
+  });
+
+  /* ---------- Init ---------- */
+  buildBoard();
+  buildPad();
+  newGame("easy");
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a69f8694cdb628fb',t:'MTc5NzI3NTYwNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a69f8694cdb628fb',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
